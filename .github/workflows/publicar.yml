@@ -30,7 +30,9 @@ jobs:
 
 
       - name: Descargar los precios de hoy (Ministerio para la Transición Ecológica)
-        run: node src/fetch.mjs
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q xlrd==2.0.1
+          PYTHON="$RUNNER_TEMP/py/bin/python" node src/fetch.mjs
 
       - name: Guardar el histórico en el repositorio
         run: |

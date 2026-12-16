@@ -2,7 +2,9 @@
 //   node src/fetch.mjs                -> precios en vivo + cierre oficial de ayer si falta
 //   node src/fetch.mjs historico 180  -> rellena los días que falten de los últimos 180 (cierre oficial de cada día)
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { API, normalizar, agregar, descargar, fechaApi } from './datos.mjs';
 
@@ -30,6 +32,19 @@ async function cierre(fecha) {
   return est.length;
 }
 
+// Fuente de reserva: Excel oficial de cada hora (necesita Python con xlrd)
+const EXCEL = 'https://geoportalgasolineras.es/geoportal/resources/files/preciosEESS_es.xls';
+async function excel() {
+  const r = await fetch(EXCEL, { headers: { 'User-Agent': 'cuantogasta-gasolina (+https://cuantogasta.github.io/gasolina/)' } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'precios-'));
+  const xls = path.join(dir, 'p.xls');
+  const json = path.join(dir, 'p.json');
+  fs.writeFileSync(xls, Buffer.from(await r.arrayBuffer()));
+  execFileSync(process.env.PYTHON || 'python3', [path.join(ROOT, 'tools', 'excel.py'), xls, json], { stdio: 'inherit' });
+  return JSON.parse(fs.readFileSync(json, 'utf8'));
+}
+
 const modo = process.argv[2];
 if (modo === 'historico') {
   const dias = Number(process.argv[3] || 120);
@@ -47,9 +62,14 @@ if (modo === 'historico') {
   }
 } else {
   let j;
-  try { j = await descargar(`${API}/EstacionesTerrestres/`); } catch (e) {
-    console.error(`::error::No se pudo descargar de ${new URL(API).host}: ${e.message} ${e.cause?.code || e.cause?.message || ''}`);
-    process.exit(1);
+  let conApi = true;
+  try { j = await descargar(`${API}/EstacionesTerrestres/`, 2); } catch (e) {
+    conApi = false;
+    console.log(`::notice::La API (${new URL(API).host}) no responde: ${e.message} ${e.cause?.code || ''}. Se usa el Excel oficial.`);
+    try { j = await excel(); } catch (e2) {
+      console.error(`::error::Tampoco se pudo usar el Excel oficial: ${e2.message}`);
+      process.exit(1);
+    }
   }
   const est = normalizar(j);
   if (est.length < 5000) throw new Error(`Solo ${est.length} gasolineras: la respuesta parece incompleta`);
@@ -58,7 +78,7 @@ if (modo === 'historico') {
   if (historico[f.fecha]?.fuente !== 'cierre') historico[f.fecha] = { ...agregar(est), fuente: 'vivo', hora: f.hora };
   // cierre oficial de los últimos días que falten (máx. 3 por ejecución para no cargar la API)
   let pendientes = 0;
-  for (let k = 1; k <= 7 && pendientes < 3; k++) {
+  for (let k = 1; conApi && k <= 7 && pendientes < 3; k++) {
     const d = sumar(f.fecha, -k);
     if (historico[d]?.fuente === 'cierre') continue;
     pendientes++;
