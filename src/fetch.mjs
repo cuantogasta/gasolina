@@ -46,7 +46,11 @@ if (modo === 'historico') {
     }
   }
 } else {
-  const j = await descargar(`${API}/EstacionesTerrestres/`);
+  let j;
+  try { j = await descargar(`${API}/EstacionesTerrestres/`); } catch (e) {
+    console.error(`::error::No se pudo descargar de ${new URL(API).host}: ${e.message} ${e.cause?.code || e.cause?.message || ''}`);
+    process.exit(1);
+  }
   const est = normalizar(j);
   if (est.length < 5000) throw new Error(`Solo ${est.length} gasolineras: la respuesta parece incompleta`);
   const f = fechaApi(j.Fecha) || { fecha: hoyMadrid(), hora: '' };
