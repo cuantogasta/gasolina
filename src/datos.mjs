@@ -1,6 +1,6 @@
 // Descarga y normalización de los precios oficiales de carburantes (Ministerio para la Transición Ecológica,
 // Geoportal de Hidrocarburos). API REST pública, sin clave: se actualiza cada media hora.
-export const API = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes';
+export const API = 'https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes';
 
 export const COMBUSTIBLES = [
   { id: 'g95', campo: 'Precio Gasolina 95 E5', nombre: 'Gasolina 95', largo: 'gasolina 95 (sin plomo)', slug: 'precio-gasolina-95' },

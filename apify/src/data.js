@@ -1,6 +1,6 @@
 // Official fuel prices of every gas station in Spain (Ministerio para la Transición Ecológica, Geoportal de Hidrocarburos).
 // Public REST API, no key needed, refreshed every 30 minutes. Same rules as https://cuantogasta.github.io/gasolina/
-export const API = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes';
+export const API = 'https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes';
 
 // Output key -> field name in the API («Precio …»). Matching ignores accents and case.
 export const FUELS = {
