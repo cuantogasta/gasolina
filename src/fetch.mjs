@@ -61,15 +61,24 @@ if (modo === 'historico') {
     }
   }
 } else {
+  // 30-12-2026: el Ministerio se cae a menudo de madrugada. Se prueban la API y el Excel hasta 3 veces, con 2 minutos
+  // entre rondas. Si todo falla, la ejecución no da error: no se publica nada y la web sigue con los últimos precios.
   let j;
   let conApi = true;
-  try { j = await descargar(`${API}/EstacionesTerrestres/`, 2); } catch (e) {
-    conApi = false;
-    console.log(`::notice::La API (${new URL(API).host}) no responde: ${e.message} ${e.cause?.code || ''}. Se usa el Excel oficial.`);
-    try { j = await excel(); } catch (e2) {
-      console.error(`::error::Tampoco se pudo usar el Excel oficial: ${e2.message}`);
-      process.exit(1);
+  for (let ronda = 1; ronda <= 3 && !j; ronda++) {
+    try { j = await descargar(`${API}/EstacionesTerrestres/`, 2); conApi = true; } catch (e) {
+      conApi = false;
+      console.log(`::notice::Ronda ${ronda}: la API (${new URL(API).host}) no responde: ${e.message} ${e.cause?.code || ''}. Se prueba el Excel oficial.`);
+      try { j = await excel(); } catch (e2) {
+        console.log(`::notice::Ronda ${ronda}: tampoco responde el Excel oficial: ${e2.message}`);
+        if (ronda < 3) await new Promise((res) => setTimeout(res, 120000));
+      }
     }
+  }
+  if (!j) {
+    console.log('::warning::El Ministerio no responde. No se publica nada: la web sigue con los últimos precios y se vuelve a intentar en la próxima hora.');
+    if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'datos=no\n');
+    process.exit(0);
   }
   const est = normalizar(j);
   if (est.length < 5000) throw new Error(`Solo ${est.length} gasolineras: la respuesta parece incompleta`);

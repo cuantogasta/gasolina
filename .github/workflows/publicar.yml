@@ -25,16 +25,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      datos: ${{ steps.precios.outputs.datos }}
     steps:
       - uses: actions/checkout@v7
 
 
       - name: Descargar los precios de hoy (Ministerio para la Transición Ecológica)
+        id: precios
         run: |
           python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q xlrd==2.0.1
           PYTHON="$RUNNER_TEMP/py/bin/python" node src/fetch.mjs
 
       - name: Guardar el histórico en el repositorio
+        if: steps.precios.outputs.datos != 'no'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -46,18 +50,23 @@ jobs:
           fi
 
       - name: Generar la web
+        if: steps.precios.outputs.datos != 'no'
         run: node src/build.mjs
 
       - name: Comprobar que no hay nada roto
+        if: steps.precios.outputs.datos != 'no'
         run: node tools/check.mjs
 
       - uses: actions/configure-pages@v6
+        if: steps.precios.outputs.datos != 'no'
       - uses: actions/upload-pages-artifact@v5
+        if: steps.precios.outputs.datos != 'no'
         with:
           path: dist
 
   deploy:
     needs: build
+    if: needs.build.outputs.datos != 'no'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
